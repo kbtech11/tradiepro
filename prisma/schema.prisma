@@ -1,0 +1,1537 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  ADMIN
+  STAFF
+  CLIENT
+}
+
+enum TokenType {
+  STAFF_INVITE
+  PASSWORD_RESET
+  CLIENT_MAGIC_LOGIN
+}
+
+enum StaffType {
+  EMPLOYEE
+  CONTRACTOR
+}
+
+enum PayBasis {
+  HOURLY
+  DAILY
+  FIXED_JOB
+}
+
+enum StaffDocType {
+  LICENCE
+  INSURANCE
+  CONTRACT
+  ID
+  OTHER
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PayRunStatus {
+  PENDING
+  APPROVED
+  PAID
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  QUOTE_SENT
+  BOOKED
+  POSTPONED
+  WON
+  LOST
+}
+
+enum LeadSource {
+  META
+  GOOGLE
+  WEBSITE
+  WORD_OF_MOUTH
+  REFERRAL
+  OTHER
+}
+
+enum LeadActivityType {
+  CALL
+  NOTE
+  STATUS_CHANGE
+  EMAIL_SENT
+  EMAIL_OPENED
+  EMAIL_CLICKED
+  EMAIL_REPLIED
+  SMS_SENT
+  BOOKING_CREATED
+  BOOKING_RESCHEDULED
+  BOOKING_CANCELLED
+  FOLLOW_UP
+  SYSTEM
+}
+
+enum BookingStatus {
+  CONFIRMED
+  RESCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingAction {
+  CREATED
+  RESCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum JobStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  INVOICED
+  PAID
+  ON_HOLD
+  CANCELLED
+}
+
+enum JobPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum JobPhotoType {
+  BEFORE
+  AFTER
+  HAZARD
+  OTHER
+}
+
+enum HazardSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum HazardStatus {
+  OPEN
+  REVIEWED
+  RESOLVED
+}
+
+enum TemplateCategory {
+  QUOTE
+  SERVICE_AGREEMENT
+  CONTRACT
+  STAFF_CONTRACT
+  COVER_LETTER
+  GENERAL_LETTER
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  VIEWED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum SignatureType {
+  TYPED
+  DRAWN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  VIEWED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum InvoiceType {
+  STANDARD
+  DEPOSIT
+  CREDIT_NOTE
+}
+
+enum RecurringInterval {
+  WEEKLY
+  FORTNIGHTLY
+  MONTHLY
+  QUARTERLY
+}
+
+enum PaymentMethod {
+  STRIPE_CARD
+  CASH
+  BANK_TRANSFER
+  EFTPOS
+  OTHER
+}
+
+enum PaymentStatus {
+  SUCCEEDED
+  PENDING
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum FollowUpChannel {
+  EMAIL
+  SMS
+  TASK
+}
+
+enum FollowUpRunStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED_NURTURE
+  STOPPED_BOOKED
+  STOPPED_LOST
+  STOPPED_REPLIED
+  STOPPED_UNSUBSCRIBED
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum RecipientStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+  BOUNCED
+  UNSUBSCRIBED
+}
+
+enum EmailEventType {
+  SENT
+  DELIVERED
+  OPEN
+  CLICK
+  BOUNCE
+  COMPLAINT
+  UNSUBSCRIBE
+  REPLY
+}
+
+enum SuppressionReason {
+  UNSUBSCRIBE
+  BOUNCE
+  COMPLAINT
+  MANUAL
+}
+
+enum AdProvider {
+  META
+  GOOGLE
+}
+
+enum ConversionStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum IntegrationProvider {
+  META
+  GOOGLE_ADS
+  EMAIL
+  SMS
+  STRIPE
+  STORAGE
+  OUTBOUND_WEBHOOK
+}
+
+enum BackgroundJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  DEAD
+}
+
+// ============================================================================
+// IDENTITY, RBAC & AUTH
+// ============================================================================
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String?
+  name         String
+  phone        String?
+  avatarKey    String?
+  role         UserRole  @default(STAFF)
+  isActive     Boolean   @default(true)
+  clientId     String?   @unique
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  client                 Client?             @relation("ClientPortalUser", fields: [clientId], references: [id])
+  sessions               Session[]
+  verificationTokens     VerificationToken[]
+  staffProfile           StaffProfile?
+  notifications          Notification[]
+  auditLogs              AuditLog[]          @relation("AuditActor")
+  assignedLeads          Lead[]              @relation("LeadAssignedStaff")
+  createdLeads           Lead[]              @relation("LeadCreatedBy")
+  assignedClients        Client[]            @relation("ClientAssignedStaff")
+  createdClients         Client[]            @relation("ClientCreatedBy")
+  leadActivities         LeadActivity[]
+  assignedBookings       Booking[]           @relation("BookingAssignedStaff")
+  createdBookings        Booking[]           @relation("BookingCreatedBy")
+  bookingHistoryChanges  BookingHistory[]
+  createdJobs            Job[]               @relation("JobCreatedBy")
+  jobAssignments         JobAssignment[]     @relation("JobAssignedStaff")
+  jobAssignedBy          JobAssignment[]     @relation("JobAssignedBy")
+  jobPhotos              JobPhoto[]
+  jobNotes               JobNote[]
+  jobStatusChanges       JobStatusHistory[]
+  jobMessages            JobMessage[]
+  hazardReports          HazardReport[]
+  timesheets             Timesheet[]         @relation("TimesheetStaff")
+  approvedTimesheets     Timesheet[]         @relation("TimesheetApprover")
+  leaveRequests          LeaveRequest[]      @relation("LeaveStaff")
+  reviewedLeaves         LeaveRequest[]      @relation("LeaveReviewer")
+  staffDocsUploaded      StaffDocument[]     @relation("StaffDocUploader")
+  createdPayRuns         PayRun[]            @relation("PayRunCreator")
+  approvedPayRuns        PayRun[]            @relation("PayRunApprover")
+  payItems               PayItem[]
+  createdQuotes          Quote[]
+  createdInvoices        Invoice[]
+  recordedPayments       Payment[]
+  submittedExpenses      Expense[]           @relation("ExpenseStaff")
+  createdExpenses        Expense[]           @relation("ExpenseCreator")
+  approvedExpenses       Expense[]           @relation("ExpenseApprover")
+  mileageEntries         MileageEntry[]      @relation("MileageStaff")
+  approvedMileage        MileageEntry[]      @relation("MileageApprover")
+  createdTemplates       DocumentTemplate[]
+  createdDocuments       DocumentRecord[]
+  createdCampaigns       Campaign[]
+  updatedIntegrations    Integration[]
+  createdApiKeys         ApiKey[]
+
+  @@index([role, isActive])
+}
+
+model RolePermission {
+  id          String   @id @default(cuid())
+  role        UserRole
+  permission  String
+  description String?
+  createdAt   DateTime @default(now())
+
+  @@unique([role, permission])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model VerificationToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String?
+  email     String
+  type      TokenType
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, type])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ipAddress String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+}
+
+// ============================================================================
+// HR & STAFF
+// ============================================================================
+
+model StaffProfile {
+  id                       String    @id @default(cuid())
+  userId                   String    @unique
+  staffType                StaffType @default(EMPLOYEE)
+  roleTitle                String    @default("Technician")
+  payBasis                 PayBasis  @default(HOURLY)
+  rateCents                Int       @default(0)
+  startDate                DateTime?
+  emergencyContactName     String?
+  emergencyContactPhone    String?
+  emergencyContactRelation String?
+  abnOrTaxId               String?
+  bankAccountName          String?
+  bankBsb                  String?
+  bankAccountNumber        String?
+  notes                    String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents StaffDocument[]
+}
+
+model StaffDocument {
+  id                  String       @id @default(cuid())
+  staffProfileId      String
+  title               String
+  docType             StaffDocType @default(LICENCE)
+  fileKey             String
+  fileName            String
+  mimeType            String
+  fileSize            Int
+  expiresAt           DateTime?
+  expiryAlertSentAt   DateTime?
+  uploadedById        String
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  deletedAt           DateTime?
+
+  staffProfile StaffProfile @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation("StaffDocUploader", fields: [uploadedById], references: [id])
+
+  @@index([staffProfileId])
+  @@index([expiresAt])
+}
+
+model LeaveRequest {
+  id           String         @id @default(cuid())
+  staffId      String
+  leaveType    String
+  startDate    DateTime
+  endDate      DateTime
+  reason       String?
+  status       ApprovalStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  staff      User  @relation("LeaveStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("LeaveReviewer", fields: [reviewedById], references: [id])
+
+  @@index([staffId, status])
+  @@index([startDate, endDate])
+}
+
+model Timesheet {
+  id           String         @id @default(cuid())
+  staffId      String
+  jobId        String?
+  startTime    DateTime
+  endTime      DateTime
+  breakMinutes Int            @default(0)
+  totalMinutes Int
+  isManual     Boolean        @default(false)
+  manualReason String?
+  status       ApprovalStatus @default(PENDING)
+  approvedById String?
+  approvedAt   DateTime?
+  notes        String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  staff      User  @relation("TimesheetStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  job        Job?  @relation(fields: [jobId], references: [id])
+  approvedBy User? @relation("TimesheetApprover", fields: [approvedById], references: [id])
+
+  @@index([staffId, startTime])
+  @@index([jobId])
+}
+
+model PayRun {
+  id           String       @id @default(cuid())
+  payRunNumber String       @unique
+  periodStart  DateTime
+  periodEnd    DateTime
+  status       PayRunStatus @default(PENDING)
+  totalCents   Int          @default(0)
+  paymentDate  DateTime?
+  notes        String?
+  createdById  String
+  approvedById String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  createdBy  User      @relation("PayRunCreator", fields: [createdById], references: [id])
+  approvedBy User?     @relation("PayRunApprover", fields: [approvedById], references: [id])
+  items      PayItem[]
+}
+
+model PayItem {
+  id                        String       @id @default(cuid())
+  payRunId                  String
+  staffId                   String
+  baseCents                 Int          @default(0)
+  bonusCents                Int          @default(0)
+  deductionCents            Int          @default(0)
+  reimbursementCents        Int          @default(0)
+  totalCents                Int          @default(0)
+  hoursWorked               Float        @default(0)
+  jobsCompleted             Int          @default(0)
+  paymentMethod             String?
+  paymentReference          String?
+  status                    PayRunStatus @default(PENDING)
+  contractorInvoiceFileKey  String?
+  contractorInvoiceFileName String?
+  notes                     String?
+  createdAt                 DateTime     @default(now())
+  updatedAt                 DateTime     @updatedAt
+
+  payRun PayRun @relation(fields: [payRunId], references: [id], onDelete: Cascade)
+  staff  User   @relation(fields: [staffId], references: [id])
+
+  @@unique([payRunId, staffId])
+}
+
+// ============================================================================
+// CRM, CLIENTS, LEADS & BOOKINGS
+// ============================================================================
+
+model Client {
+  id              String    @id @default(cuid())
+  name            String
+  email           String?
+  phone           String?
+  companyName     String?
+  address         String?
+  notes           String?
+  tags            String[]  @default([])
+  source          LeadSource @default(OTHER)
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  utmContent      String?
+  utmTerm         String?
+  gclid           String?
+  fbclid          String?
+  assignedStaffId String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  portalUser    User?            @relation("ClientPortalUser")
+  assignedStaff User?            @relation("ClientAssignedStaff", fields: [assignedStaffId], references: [id])
+  createdBy     User?            @relation("ClientCreatedBy", fields: [createdById], references: [id])
+  leads         Lead[]
+  bookings      Booking[]
+  jobs          Job[]
+  quotes        Quote[]
+  invoices      Invoice[]
+  documents     DocumentRecord[]
+  contacts      Contact[]
+
+  @@index([email])
+  @@index([assignedStaffId])
+}
+
+model Lead {
+  id                  String     @id @default(cuid())
+  clientId            String?
+  name                String
+  phone               String?
+  email               String?
+  address             String?
+  serviceTypeId       String?
+  description         String?
+  status              LeadStatus @default(NEW)
+  source              LeadSource @default(OTHER)
+  utmSource           String?
+  utmMedium           String?
+  utmCampaign         String?
+  utmContent          String?
+  utmTerm             String?
+  gclid               String?
+  fbclid              String?
+  adCampaignId        String?
+  adSetId             String?
+  adId                String?
+  assignedStaffId     String?
+  createdById         String?
+  tags                String[]   @default([])
+  nextFollowUpAt      DateTime?
+  lostReason          String?
+  postponedReason     String?
+  followUpPaused      Boolean    @default(false)
+  estimatedValueCents Int        @default(0)
+  convertedAt         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  deletedAt           DateTime?
+
+  client           Client?           @relation(fields: [clientId], references: [id])
+  serviceType      ServiceType?      @relation(fields: [serviceTypeId], references: [id])
+  assignedStaff    User?             @relation("LeadAssignedStaff", fields: [assignedStaffId], references: [id])
+  createdBy        User?             @relation("LeadCreatedBy", fields: [createdById], references: [id])
+  activities       LeadActivity[]
+  bookings         Booking[]
+  jobs             Job[]
+  quotes           Quote[]
+  followUpRuns     FollowUpRun[]
+  emailEvents      EmailEvent[]
+  conversionEvents ConversionEvent[]
+  contacts         Contact[]
+
+  @@index([status, assignedStaffId])
+  @@index([nextFollowUpAt])
+  @@index([email])
+}
+
+model LeadActivity {
+  id        String           @id @default(cuid())
+  leadId    String
+  userId    String?
+  type      LeadActivityType
+  title     String
+  details   String?
+  metadata  Json?
+  createdAt DateTime         @default(now())
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([leadId, createdAt])
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  bookingNumber   String        @unique
+  leadId          String?
+  clientId        String?
+  name            String
+  phone           String?
+  email           String?
+  address         String
+  serviceTypeId   String?
+  description     String?
+  startTime       DateTime
+  endTime         DateTime
+  durationMinutes Int
+  assignedStaffId String
+  status          BookingStatus @default(CONFIRMED)
+  cancelReason    String?
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  lead             Lead?             @relation(fields: [leadId], references: [id])
+  client           Client?           @relation(fields: [clientId], references: [id])
+  serviceType      ServiceType?      @relation(fields: [serviceTypeId], references: [id])
+  assignedStaff    User              @relation("BookingAssignedStaff", fields: [assignedStaffId], references: [id])
+  createdBy        User?             @relation("BookingCreatedBy", fields: [createdById], references: [id])
+  history          BookingHistory[]
+  job              Job?
+  conversionEvents ConversionEvent[]
+
+  @@index([assignedStaffId, startTime, endTime])
+  @@index([status])
+}
+
+model BookingHistory {
+  id                String        @id @default(cuid())
+  bookingId         String
+  action            BookingAction
+  previousStartTime DateTime?
+  previousEndTime   DateTime?
+  newStartTime      DateTime?
+  newEndTime        DateTime?
+  reason            String?
+  changedById       String?
+  createdAt         DateTime      @default(now())
+
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  changedBy User?   @relation(fields: [changedById], references: [id])
+
+  @@index([bookingId, createdAt])
+}
+
+// ============================================================================
+// JOBS, PHOTOS, NOTES & HAZARDS
+// ============================================================================
+
+model Job {
+  id                       String      @id @default(cuid())
+  jobNumber                String      @unique
+  clientId                 String
+  bookingId                String?     @unique
+  quoteId                  String?     @unique
+  leadId                   String?
+  serviceTypeId            String?
+  title                    String
+  description              String?
+  siteAddress              String
+  scheduledStart           DateTime?
+  scheduledEnd             DateTime?
+  estimatedDurationMinutes Int         @default(60)
+  status                   JobStatus   @default(SCHEDULED)
+  priority                 JobPriority @default(MEDIUM)
+  materialsRequired        Json?
+  materialsUsed            Json?
+  startedAt                DateTime?
+  completedAt              DateTime?
+  createdById              String?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+  deletedAt                DateTime?
+
+  client           Client             @relation(fields: [clientId], references: [id])
+  booking          Booking?           @relation(fields: [bookingId], references: [id])
+  quote            Quote?             @relation(fields: [quoteId], references: [id])
+  lead             Lead?              @relation(fields: [leadId], references: [id])
+  serviceType      ServiceType?       @relation(fields: [serviceTypeId], references: [id])
+  createdBy        User?              @relation("JobCreatedBy", fields: [createdById], references: [id])
+  assignments      JobAssignment[]
+  photos           JobPhoto[]
+  notes            JobNote[]
+  statusHistory    JobStatusHistory[]
+  messages         JobMessage[]
+  timesheets       Timesheet[]
+  invoices         Invoice[]
+  expenses         Expense[]
+  mileageEntries   MileageEntry[]
+  documents        DocumentRecord[]
+  hazardReports    HazardReport[]
+  conversionEvents ConversionEvent[]
+
+  @@index([status, scheduledStart])
+  @@index([clientId])
+}
+
+model JobAssignment {
+  id           String   @id @default(cuid())
+  jobId        String
+  staffId      String
+  roleOnJob    String?
+  assignedAt   DateTime @default(now())
+  assignedById String?
+
+  job        Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  staff      User  @relation("JobAssignedStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  assignedBy User? @relation("JobAssignedBy", fields: [assignedById], references: [id])
+
+  @@unique([jobId, staffId])
+  @@index([staffId])
+}
+
+model JobPhoto {
+  id            String       @id @default(cuid())
+  jobId         String
+  photoType     JobPhotoType
+  fileKey       String
+  fileName      String
+  mimeType      String
+  fileSize      Int
+  caption       String?
+  clientVisible Boolean      @default(true)
+  uploadedById  String
+  uploadedAt    DateTime     @default(now())
+  deletedAt     DateTime?
+
+  job        Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  uploadedBy User @relation(fields: [uploadedById], references: [id])
+
+  @@index([jobId, photoType])
+}
+
+model JobNote {
+  id         String    @id @default(cuid())
+  jobId      String
+  authorId   String
+  content    String
+  isInternal Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  job    Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([jobId, createdAt])
+}
+
+model JobStatusHistory {
+  id          String     @id @default(cuid())
+  jobId       String
+  fromStatus  JobStatus?
+  toStatus    JobStatus
+  changedById String?
+  note        String?
+  createdAt   DateTime   @default(now())
+
+  job       Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  changedBy User? @relation(fields: [changedById], references: [id])
+
+  @@index([jobId, createdAt])
+}
+
+model JobMessage {
+  id           String   @id @default(cuid())
+  jobId        String
+  senderUserId String?
+  senderRole   UserRole
+  senderName   String
+  content      String
+  createdAt    DateTime @default(now())
+
+  job        Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  senderUser User? @relation(fields: [senderUserId], references: [id])
+
+  @@index([jobId, createdAt])
+}
+
+model HazardReport {
+  id            String         @id @default(cuid())
+  jobId         String?
+  reportedById  String
+  title         String
+  description   String
+  severity      HazardSeverity @default(MEDIUM)
+  photoFileKey  String?
+  photoFileName String?
+  status        HazardStatus   @default(OPEN)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  job        Job? @relation(fields: [jobId], references: [id])
+  reportedBy User @relation(fields: [reportedById], references: [id])
+
+  @@index([reportedById, status])
+}
+
+// ============================================================================
+// DOCUMENTS, LETTERHEAD, QUOTES & E-SIGN
+// ============================================================================
+
+model Letterhead {
+  id                 String   @id @default(cuid())
+  name               String
+  logoFileKey        String?
+  primaryColor       String   @default("#0c203e")
+  accentColor        String   @default("#1a3f73")
+  companyName        String
+  registrationNumber String?
+  address            String?
+  phone              String?
+  email              String?
+  website            String?
+  headerHtml         String?
+  footerHtml         String?
+  signatureBlockHtml String?
+  isDefault          Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  quotes    Quote[]
+  documents DocumentRecord[]
+}
+
+model DocumentTemplate {
+  id               String           @id @default(cuid())
+  name             String
+  category         TemplateCategory
+  contentHtml      String
+  version          Int              @default(1)
+  parentTemplateId String?
+  isActive         Boolean          @default(true)
+  createdById      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+
+  createdBy User?            @relation(fields: [createdById], references: [id])
+  quotes    Quote[]
+  documents DocumentRecord[]
+}
+
+model Quote {
+  id              String         @id @default(cuid())
+  quoteNumber     String         @unique
+  clientId        String
+  leadId          String?
+  letterheadId    String?
+  templateId      String?
+  title           String
+  description     String?
+  status          QuoteStatus    @default(DRAFT)
+  subtotalCents   Int            @default(0)
+  discountCents   Int            @default(0)
+  taxName         String         @default("GST")
+  taxRatePercent  Float          @default(10)
+  taxCents        Int            @default(0)
+  totalCents      Int            @default(0)
+  depositPercent  Float          @default(0)
+  depositCents    Int            @default(0)
+  validUntil      DateTime?
+  termsHtml       String?
+  bodyHtml        String?
+  accessTokenHash String?        @unique
+  sentAt          DateTime?
+  viewedAt        DateTime?
+  acceptedAt      DateTime?
+  declinedAt      DateTime?
+  declineReason   String?
+  signedByName    String?
+  signatureType   SignatureType?
+  signatureData   String?
+  signedIp        String?
+  signedAt        DateTime?
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  client       Client           @relation(fields: [clientId], references: [id])
+  lead         Lead?            @relation(fields: [leadId], references: [id])
+  letterhead   Letterhead?      @relation(fields: [letterheadId], references: [id])
+  template     DocumentTemplate? @relation(fields: [templateId], references: [id])
+  createdBy    User?            @relation(fields: [createdById], references: [id])
+  items        QuoteItem[]
+  job          Job?
+  invoices     Invoice[]
+  documents    DocumentRecord[]
+  followUpRuns FollowUpRun[]
+
+  @@index([clientId, status])
+}
+
+model QuoteItem {
+  id             String  @id @default(cuid())
+  quoteId        String
+  sortOrder      Int     @default(0)
+  description    String
+  quantity       Float   @default(1)
+  unitPriceCents Int
+  totalCents     Int
+  taxable        Boolean @default(true)
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+}
+
+model DocumentRecord {
+  id                  String    @id @default(cuid())
+  title               String
+  folder              String    @default("General")
+  tags                String[]  @default([])
+  category            String    @default("GENERAL")
+  clientId            String?
+  jobId               String?
+  staffId             String?
+  quoteId             String?
+  templateId          String?
+  letterheadId        String?
+  fileKey             String?
+  fileName            String?
+  mimeType            String?
+  fileSize            Int?
+  renderedHtml        String?
+  isStaffConfidential Boolean   @default(false)
+  signedByName        String?
+  signedAt            DateTime?
+  signedIp            String?
+  createdById         String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  client     Client?           @relation(fields: [clientId], references: [id])
+  job        Job?              @relation(fields: [jobId], references: [id])
+  quote      Quote?            @relation(fields: [quoteId], references: [id])
+  template   DocumentTemplate? @relation(fields: [templateId], references: [id])
+  letterhead Letterhead?       @relation(fields: [letterheadId], references: [id])
+  createdBy  User?             @relation(fields: [createdById], references: [id])
+
+  @@index([clientId])
+  @@index([jobId])
+  @@index([staffId])
+}
+
+// ============================================================================
+// ACCOUNTS (INVOICES, PAYMENTS, EXPENSES, MILEAGE)
+// ============================================================================
+
+model Invoice {
+  id                 String             @id @default(cuid())
+  invoiceNumber      String             @unique
+  invoiceType        InvoiceType        @default(STANDARD)
+  clientId           String
+  jobId              String?
+  quoteId            String?
+  relatedInvoiceId   String?
+  status             InvoiceStatus      @default(DRAFT)
+  issueDate          DateTime           @default(now())
+  dueDate            DateTime
+  subtotalCents      Int                @default(0)
+  discountCents      Int                @default(0)
+  taxName            String             @default("GST")
+  taxRatePercent     Float              @default(10)
+  taxCents           Int                @default(0)
+  totalCents         Int                @default(0)
+  amountPaidCents    Int                @default(0)
+  notes              String?
+  isRecurring        Boolean            @default(false)
+  recurringInterval  RecurringInterval?
+  nextRecurringDate  DateTime?
+  lastReminderSentAt DateTime?
+  reminderCount      Int                @default(0)
+  accessTokenHash    String?            @unique
+  sentAt             DateTime?
+  viewedAt           DateTime?
+  paidAt             DateTime?
+  createdById        String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime?
+
+  client         Client        @relation(fields: [clientId], references: [id])
+  job            Job?          @relation(fields: [jobId], references: [id])
+  quote          Quote?        @relation(fields: [quoteId], references: [id])
+  relatedInvoice Invoice?      @relation("CreditNoteSource", fields: [relatedInvoiceId], references: [id])
+  creditNotes    Invoice[]     @relation("CreditNoteSource")
+  createdBy      User?         @relation(fields: [createdById], references: [id])
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  @@index([clientId, status])
+  @@index([dueDate, status])
+}
+
+model InvoiceItem {
+  id             String  @id @default(cuid())
+  invoiceId      String
+  sortOrder      Int     @default(0)
+  description    String
+  quantity       Float   @default(1)
+  unitPriceCents Int
+  totalCents     Int
+  taxable        Boolean @default(true)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id                      String        @id @default(cuid())
+  receiptNumber           String        @unique
+  invoiceId               String
+  amountCents             Int
+  refundedCents           Int           @default(0)
+  method                  PaymentMethod
+  status                  PaymentStatus @default(SUCCEEDED)
+  reference               String?
+  stripePaymentIntentId   String?       @unique
+  stripeCheckoutSessionId String?       @unique
+  paidAt                  DateTime      @default(now())
+  recordedById            String?
+  notes                   String?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  recordedBy User?   @relation(fields: [recordedById], references: [id])
+
+  @@index([invoiceId])
+}
+
+model Expense {
+  id              String         @id @default(cuid())
+  jobId           String?
+  staffId         String?
+  category        String
+  supplier        String?
+  description     String
+  amountCents     Int
+  taxCents        Int            @default(0)
+  expenseDate     DateTime
+  receiptFileKey  String?
+  receiptFileName String?
+  status          ApprovalStatus @default(APPROVED)
+  approvedById    String?
+  approvedAt      DateTime?
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  job        Job?  @relation(fields: [jobId], references: [id])
+  staff      User? @relation("ExpenseStaff", fields: [staffId], references: [id])
+  approvedBy User? @relation("ExpenseApprover", fields: [approvedById], references: [id])
+  createdBy  User? @relation("ExpenseCreator", fields: [createdById], references: [id])
+
+  @@index([jobId])
+  @@index([expenseDate])
+}
+
+model MileageEntry {
+  id             String         @id @default(cuid())
+  staffId        String
+  jobId          String?
+  entryDate      DateTime
+  fromAddress    String
+  toAddress      String
+  distanceKm     Float
+  rateCentsPerKm Int
+  totalCents     Int
+  notes          String?
+  status         ApprovalStatus @default(PENDING)
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  staff      User  @relation("MileageStaff", fields: [staffId], references: [id])
+  job        Job?  @relation(fields: [jobId], references: [id])
+  approvedBy User? @relation("MileageApprover", fields: [approvedById], references: [id])
+
+  @@index([staffId, entryDate])
+}
+
+// ============================================================================
+// AUTO FOLLOW-UP, EMAIL MARKETING & ADS
+// ============================================================================
+
+model FollowUpRule {
+  id                  String   @id @default(cuid())
+  name                String
+  description         String?
+  isActive            Boolean  @default(true)
+  triggerStatuses     String[] @default(["NEW", "CONTACTED", "FOLLOW_UP", "QUOTE_SENT", "POSTPONED"])
+  delayMinutesFirst   Int      @default(60)
+  quietHoursStart     String   @default("20:00")
+  quietHoursEnd       String   @default("08:00")
+  maxAttempts         Int      @default(4)
+  stopOnBooked        Boolean  @default(true)
+  stopOnLost          Boolean  @default(true)
+  stopOnReply         Boolean  @default(true)
+  stopOnUnsubscribe   Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  steps FollowUpStep[]
+  runs  FollowUpRun[]
+}
+
+model FollowUpStep {
+  id                String          @id @default(cuid())
+  ruleId            String
+  stepOrder         Int
+  channel           FollowUpChannel @default(EMAIL)
+  delayHours        Int             @default(24)
+  subject           String?
+  bodyTemplate      String
+  taskTitleTemplate String?
+
+  rule FollowUpRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@unique([ruleId, stepOrder])
+}
+
+model FollowUpRun {
+  id                    String            @id @default(cuid())
+  ruleId                String
+  leadId                String?
+  quoteId               String?
+  currentStepOrder      Int               @default(1)
+  attemptsCount         Int               @default(0)
+  status                FollowUpRunStatus @default(ACTIVE)
+  nextRunAt             DateTime?
+  lastRunAt             DateTime?
+  stopReason            String?
+  recoveredRevenueCents Int               @default(0)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  rule        FollowUpRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  lead        Lead?        @relation(fields: [leadId], references: [id])
+  quote       Quote?       @relation(fields: [quoteId], references: [id])
+  emailEvents EmailEvent[]
+
+  @@index([status, nextRunAt])
+  @@index([leadId])
+}
+
+model Contact {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  firstName         String?
+  lastName          String?
+  phone             String?
+  company           String?
+  tags              String[]  @default([])
+  customFields      Json?
+  source            String?
+  leadId            String?
+  clientId          String?
+  consentGiven      Boolean   @default(true)
+  consentRecordedAt DateTime  @default(now())
+  unsubscribedAt    DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  lead        Lead?               @relation(fields: [leadId], references: [id])
+  client      Client?             @relation(fields: [clientId], references: [id])
+  lists       ContactListMember[]
+  recipients  CampaignRecipient[]
+  emailEvents EmailEvent[]
+}
+
+model ContactList {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members   ContactListMember[]
+  campaigns Campaign[]
+}
+
+model ContactListMember {
+  id        String   @id @default(cuid())
+  listId    String
+  contactId String
+  addedAt   DateTime @default(now())
+
+  list    ContactList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  contact Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([listId, contactId])
+}
+
+model Segment {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  filterRules Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  campaigns Campaign[]
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  name             String
+  subject          String
+  preheader        String?
+  fromName         String
+  fromEmail        String
+  bodyHtml         String
+  bodyJson         Json?
+  listId           String?
+  segmentId        String?
+  status           CampaignStatus @default(DRAFT)
+  scheduledAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  totalRecipients  Int            @default(0)
+  sentCount        Int            @default(0)
+  deliveredCount   Int            @default(0)
+  openCount        Int            @default(0)
+  clickCount       Int            @default(0)
+  bounceCount      Int            @default(0)
+  complaintCount   Int            @default(0)
+  unsubscribeCount Int            @default(0)
+  createdById      String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  deletedAt        DateTime?
+
+  list        ContactList?        @relation(fields: [listId], references: [id])
+  segment     Segment?            @relation(fields: [segmentId], references: [id])
+  createdBy   User?               @relation(fields: [createdById], references: [id])
+  recipients  CampaignRecipient[]
+  emailEvents EmailEvent[]
+}
+
+model CampaignRecipient {
+  id            String          @id @default(cuid())
+  campaignId    String
+  contactId     String
+  email         String
+  status        RecipientStatus @default(PENDING)
+  trackingToken String          @unique @default(cuid())
+  sentAt        DateTime?
+  openedAt      DateTime?
+  clickedAt     DateTime?
+  bouncedAt     DateTime?
+  errorMessage  String?
+
+  campaign    Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact     Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  emailEvents EmailEvent[]
+
+  @@unique([campaignId, contactId])
+  @@index([campaignId, status])
+}
+
+model EmailEvent {
+  id            String         @id @default(cuid())
+  campaignId    String?
+  recipientId   String?
+  followUpRunId String?
+  contactId     String?
+  leadId        String?
+  eventType     EmailEventType
+  linkUrl       String?
+  metadata      Json?
+  createdAt     DateTime       @default(now())
+
+  campaign    Campaign?          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  recipient   CampaignRecipient? @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  followUpRun FollowUpRun?       @relation(fields: [followUpRunId], references: [id], onDelete: Cascade)
+  contact     Contact?           @relation(fields: [contactId], references: [id])
+  lead        Lead?              @relation(fields: [leadId], references: [id])
+
+  @@index([campaignId, eventType])
+  @@index([followUpRunId])
+}
+
+model Suppression {
+  id        String            @id @default(cuid())
+  email     String            @unique
+  reason    SuppressionReason
+  source    String?
+  createdAt DateTime          @default(now())
+}
+
+model AdCampaignStat {
+  id           String     @id @default(cuid())
+  provider     AdProvider
+  campaignId   String
+  campaignName String
+  adSetId      String?
+  adSetName    String?
+  adId         String?
+  adName       String?
+  date         DateTime
+  impressions  Int        @default(0)
+  clicks       Int        @default(0)
+  spendCents   Int        @default(0)
+  leadsCount   Int        @default(0)
+  syncedAt     DateTime   @default(now())
+
+  @@unique([provider, campaignId, adSetId, adId, date])
+  @@index([provider, date])
+}
+
+model ConversionEvent {
+  id           String           @id @default(cuid())
+  provider     AdProvider
+  eventName    String
+  eventId      String           @unique
+  leadId       String?
+  bookingId    String?
+  jobId        String?
+  valueCents   Int              @default(0)
+  currency     String           @default("AUD")
+  payloadHash  String?
+  status       ConversionStatus @default(PENDING)
+  attempts     Int              @default(0)
+  responseCode Int?
+  responseBody String?
+  sentAt       DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  lead    Lead?    @relation(fields: [leadId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+  job     Job?     @relation(fields: [jobId], references: [id])
+
+  @@index([provider, status])
+}
+
+// ============================================================================
+// SETTINGS, INTEGRATIONS, API KEYS, NOTIFICATIONS, AUDIT & QUEUE
+// ============================================================================
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model ServiceType {
+  id                     String   @id @default(cuid())
+  name                   String   @unique
+  description            String?
+  defaultDurationMinutes Int      @default(60)
+  defaultPriceCents      Int      @default(0)
+  isActive               Boolean  @default(true)
+  sortOrder              Int      @default(0)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  leads    Lead[]
+  bookings Booking[]
+  jobs     Job[]
+}
+
+model SequenceCounter {
+  id           String @id @default(cuid())
+  key          String @unique
+  prefix       String
+  currentValue Int    @default(1000)
+  padding      Int    @default(5)
+}
+
+model Integration {
+  id              String              @id @default(cuid())
+  provider        IntegrationProvider @unique
+  displayName     String
+  isEnabled       Boolean             @default(false)
+  encryptedConfig String?
+  maskedPreview   Json?
+  lastTestedAt    DateTime?
+  lastTestStatus  String?
+  lastTestError   String?
+  lastSyncAt      DateTime?
+  updatedById     String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  updatedBy User?     @relation(fields: [updatedById], references: [id])
+  syncLogs  SyncLog[]
+}
+
+model SyncLog {
+  id            String   @id @default(cuid())
+  integrationId String
+  action        String
+  status        String
+  message       String?
+  details       Json?
+  createdAt     DateTime @default(now())
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([integrationId, createdAt])
+}
+
+model ApiKey {
+  id          String    @id @default(cuid())
+  name        String
+  keyPrefix   String
+  keyHash     String    @unique
+  scopes      String[]  @default(["leads:write"])
+  isActive    Boolean   @default(true)
+  lastUsedAt  DateTime?
+  createdById String?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  createdBy User? @relation(fields: [createdById], references: [id])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actorEmail  String?
+  action      String
+  entityType  String
+  entityId    String
+  beforeData  Json?
+  afterData   Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model BackgroundJob {
+  id          String              @id @default(cuid())
+  type        String
+  payload     Json
+  status      BackgroundJobStatus @default(PENDING)
+  runAt       DateTime            @default(now())
+  attempts    Int                 @default(0)
+  maxAttempts Int                 @default(5)
+  lastError   String?
+  lockedAt    DateTime?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([status, runAt])
+}

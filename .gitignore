@@ -1,0 +1,21 @@
+# Dependencies & Build
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+.gravitas/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Local Storage & Uploads
+storage/
+uploads/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

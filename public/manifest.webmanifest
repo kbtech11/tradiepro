@@ -1,0 +1,16 @@
+{
+  "name": "TradiePro Staff & Management",
+  "short_name": "TradiePro",
+  "description": "Mobile-first trades worker portal and management platform",
+  "start_url": "/worker",
+  "display": "standalone",
+  "background_color": "#0c203e",
+  "theme_color": "#0c203e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
